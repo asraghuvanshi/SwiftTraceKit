@@ -112,7 +112,7 @@ Every issue records the screen that was visible at the time.
 1. In your app project, choose **File > Add Package Dependencies...**
 2. Paste the repository URL:
    ```
-   https://github.com/<your-username>/SwiftTraceKit.git
+   https://github.com/asraghuvanshi/SwiftTraceKit.git
    ```
 3. Choose **Up to Next Major Version** starting at `1.0.0`, and add the `SwiftTraceKit` library to your app target.
 
@@ -120,7 +120,7 @@ Every issue records the screen that was visible at the time.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/<your-username>/SwiftTraceKit.git", from: "1.0.0")
+    .package(url: "https://github.com/asraghuvanshi/SwiftTraceKit.git", from: "1.0.0")
 ],
 targets: [
     .target(
