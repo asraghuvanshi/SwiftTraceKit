@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick an iPhone simulator
+        # Simulator names differ between runner images, so take the first
+        # available iPhone instead of hardcoding one.
+        run: |
+          ID=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\(([0-9A-F-]{36})\)' | grep -oE '[0-9A-F-]{36}')
+          echo "Using simulator $ID"
+          echo "SIM_ID=$ID" >> "$GITHUB_ENV"
+
+      - name: Run tests
+        run: |
+          xcodebuild test \
+            -scheme SwiftTraceKit \
+            -destination "id=$SIM_ID"
