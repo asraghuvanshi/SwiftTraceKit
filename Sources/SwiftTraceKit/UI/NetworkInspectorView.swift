@@ -88,9 +88,11 @@ struct NetworkInspectorView: View {
     }
 
     private struct ScreenSection: Identifiable {
-        let id = UUID()
         let screen: String
         var items: [NetworkLogEntry]
+        /// The first entry belongs to exactly one section, so its id is a
+        /// stable identity across renders.
+        var id: UUID { items[0].id }
     }
 
     private var isFiltering: Bool {

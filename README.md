@@ -58,7 +58,7 @@ By default it only runs when the app is built in Debug, so the integration can s
 
 ### Memory leak detection
 
-- **UIKit**: every view controller defined in your app is checked automatically after it's popped or dismissed. If it's still alive a few seconds later, it's reported along with the usual causes.
+- **UIKit**: every view controller defined in your app (including feature modules and embedded frameworks) is checked automatically after it's popped, dismissed, removed with `popToRoot` / `popTo` / `setViewControllers`, or replaced as the window's root. Its child controllers and its root view are checked too. If something is still alive a few seconds later, it's reported along with the usual causes.
 - **SwiftUI**: add `.traceLeaks(of: viewModel)` to a screen. When the view leaves the hierarchy, the view model must be released too.
 - **Anything else**: call `SwiftTrace.expectDeallocation(of: object)` at the moment an object should go away.
 
@@ -210,7 +210,9 @@ Every request, sample and issue is linked to a screen. SwiftTraceKit tries these
 
 ### UIKit
 
-Nothing to do. View controllers defined in your app are checked when they're popped or dismissed. System view controllers are skipped, because some of them are cached on purpose.
+Nothing to do. View controllers defined in your app are checked when they're popped, dismissed, removed from a navigation stack in any other way, or replaced as the window's root. Hidden controllers are covered too, for example the lower screens of a dismissed navigation stack. System view controllers are skipped, because some of them are cached on purpose.
+
+When a parent controller leaks, its children and its view stay alive with it. Only the parent is reported, so one retain cycle gives one report.
 
 ### SwiftUI
 
@@ -242,7 +244,9 @@ func coordinatorDidFinish(_ coordinator: Coordinator) {
 
 ### Reading a leak report
 
-A report means the object was still alive about 4 seconds (two checks of `leakCheckDelay`) after it should have gone. The usual causes:
+A report means the object was still alive about 4 seconds (two checks of `leakCheckDelay`) after it should have gone. The object keeps being watched for 30 seconds: if it's released in that time, the report is replaced by an informational "Slow release" issue, because something held it too long but it didn't leak.
+
+The usual causes of a real leak:
 
 - A closure stored by the object that captures `self` strongly (use `[weak self]`)
 - A delegate property declared without `weak`
@@ -444,7 +448,7 @@ All data lives in memory only. Nothing is written to disk or sent anywhere.
 - **Memory**: `task_info(TASK_VM_INFO).phys_footprint`, the value iOS uses for its memory limit. The remaining headroom comes from `os_proc_available_memory()`.
 - **CPU**: the sum of `thread_info(THREAD_BASIC_INFO).cpu_usage` across all non-idle threads of the process.
 - **Battery and heat**: `UIDevice` battery level and state, `ProcessInfo.thermalState` and Low Power Mode, plus their change notifications.
-- **Leaks**: a weak reference to the object is checked twice after it should have been released. UIKit controllers are hooked through `viewDidDisappear`; SwiftUI uses a token in `@StateObject` storage, which SwiftUI only releases when the view truly leaves the hierarchy.
+- **Leaks**: a weak reference to the object is checked twice after it should have been released. UIKit controllers are hooked through `viewDidDisappear`, the `UINavigationController` pop and set methods and `UIWindow.rootViewController`; SwiftUI uses a token in `@StateObject` storage, which SwiftUI only releases when the view truly leaves the hierarchy.
 - **Floating button**: a small `UIWindow` above the app, only as big as the button, so it never blocks touches meant for your UI.
 
 ---

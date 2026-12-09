@@ -6,6 +6,7 @@
 //  through the swizzled configuration, and the leak detector.
 //
 
+import UIKit
 import XCTest
 @testable import SwiftTraceKit
 
@@ -103,6 +104,81 @@ final class IntegrationTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(500))
 
         XCTAssertFalse(SwiftTrace.issues.contains { $0.kind == .memoryLeak })
+    }
+
+    /// popToRoot removes controllers that never appear again, so they get no
+    /// viewDidDisappear. The navigation hook must still check them.
+    func testPopToRootChecksHiddenControllers() async throws {
+        final class LeakyScreen: UIViewController {}
+        let middle = LeakyScreen()
+        let top = LeakyScreen()
+        let navigation = UINavigationController(rootViewController: UIViewController())
+        navigation.pushViewController(middle, animated: false)
+        navigation.pushViewController(top, animated: false)
+
+        _ = navigation.popToRootViewController(animated: false)
+        try await Task.sleep(for: .milliseconds(500))
+
+        let leaks = SwiftTrace.issues.filter { $0.kind == .memoryLeak && $0.title.contains("LeakyScreen") }
+        XCTAssertEqual(leaks.count, 2, "Both popped controllers are still retained by the test")
+        withExtendedLifetime((middle, top)) {}
+    }
+
+    /// A leaking parent keeps its children and its view alive by design;
+    /// only the parent should be reported.
+    func testLeakingParentIsReportedOnce() async throws {
+        final class ParentScreen: UIViewController {}
+        final class ChildScreen: UIViewController {}
+        let parent = ParentScreen()
+        let child = ChildScreen()
+        parent.addChild(child)
+        parent.view.addSubview(child.view)
+        child.didMove(toParent: parent)
+
+        ViewControllerLeakTracking.controllersRemoved([parent])
+        try await Task.sleep(for: .milliseconds(500))
+
+        let leaks = SwiftTrace.issues.filter { $0.kind == .memoryLeak }
+        XCTAssertEqual(leaks.map(\.title), ["Possible memory leak: ParentScreen"])
+        withExtendedLifetime(parent) {}
+    }
+
+    /// An object released after the first report is not a leak: the critical
+    /// issue is withdrawn and replaced by an informational one.
+    func testLateReleaseWithdrawsLeakReport() async throws {
+        final class Slow {}
+        var object: Slow? = Slow()
+        SwiftTrace.expectDeallocation(of: object!, name: "Slow")
+
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(SwiftTrace.issues.contains { $0.severity == .critical && $0.title.contains("Slow") })
+
+        object = nil
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertFalse(SwiftTrace.issues.contains { $0.severity == .critical })
+        XCTAssertTrue(SwiftTrace.issues.contains { $0.severity == .info && $0.title == "Slow release: Slow" })
+    }
+
+    /// A new object allocated at the address of a freed object that is still
+    /// waiting for its check must be checked too.
+    func testReusedAddressIsStillChecked() async throws {
+        final class Screen {}
+        var first: Screen? = Screen()
+        let firstID = ObjectIdentifier(first!)
+        SwiftTrace.expectDeallocation(of: first!, name: "First")
+        first = nil
+
+        // malloc normally hands the slot that was just freed to the next
+        // allocation of the same size.
+        let second = Screen()
+        guard ObjectIdentifier(second) == firstID else {
+            throw XCTSkip("The allocator did not reuse the address in this run")
+        }
+        SwiftTrace.expectDeallocation(of: second, name: "Second")
+
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertTrue(SwiftTrace.issues.contains { $0.title == "Possible memory leak: Second" })
+        withExtendedLifetime(second) {}
     }
 
     func testStartIsIgnoredWhenAvailabilityIsNever() {

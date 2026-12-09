@@ -78,6 +78,7 @@ final class TraceEngine {
         heartbeat?.cancel()
         heartbeat = nil
         performance.stop()
+        leaks.reset()
         overlay.uninstall()
     }
 

@@ -79,6 +79,9 @@ public struct TraceIssue: Identifiable, Hashable, Sendable {
     /// Screen that was visible when the issue was detected.
     public let screen: String
     public let date: Date
+    /// Deduplication key, also used to withdraw an issue that turned out to
+    /// be a false alarm.
+    let key: String
 }
 
 /// Collects issues, removes duplicates and notifies the host app.
@@ -115,7 +118,10 @@ final class IssueCenter: ObservableObject {
         }
         lastReported[dedupeKey] = now
 
-        let issue = TraceIssue(kind: kind, severity: severity, title: title, message: message, screen: screen, date: now)
+        let issue = TraceIssue(
+            kind: kind, severity: severity, title: title, message: message,
+            screen: screen, date: now, key: dedupeKey
+        )
         issues.insert(issue, at: 0)
         if issues.count > maxIssues {
             issues.removeLast(issues.count - maxIssues)
@@ -131,6 +137,14 @@ final class IssueCenter: ObservableObject {
             }
         }
         engine.configuration.onIssue?(issue)
+    }
+
+    /// Removes issues raised with `key`, for example a leak report whose
+    /// object was released after all.
+    func withdraw(key: String) {
+        let before = issues.count
+        issues.removeAll { $0.key == key }
+        unseenCount = max(0, unseenCount - (before - issues.count))
     }
 
     func markAllSeen() {
