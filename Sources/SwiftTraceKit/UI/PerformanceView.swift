@@ -232,7 +232,7 @@ private struct ScreenPerformanceRow: View {
             }
             HStack(spacing: 12) {
                 stat("memorychip", NetworkLogFormatter.formatMegabytes(screen.peakMemory))
-                stat("cpu", "\(Int(screen.averageCPU))% avg",
+                stat("cpu", "\(Int(screen.averageCPU))% avg, \(Int(screen.peakCPU))% peak",
                      color: screen.averageCPU >= thresholds.highCPUPercent ? .red : .secondary)
                 stat("network", "\(screen.requestCount)")
                 if screen.requestCount > 0 {

@@ -38,16 +38,20 @@ final class NetworkLogFormatterTests: XCTestCase {
 
     func testMultipartSeparatesFilesFromFields() {
         let boundary = "XYZ"
-        let body = Data((
-            "--\(boundary)\r\n"
-            + "Content-Disposition: form-data; name=\"title\"\r\n\r\n"
-            + "Hello\r\n"
-            + "--\(boundary)\r\n"
-            + "Content-Disposition: form-data; name=\"photo\"; filename=\"a.jpg\"\r\n"
-            + "Content-Type: image/jpeg\r\n\r\n"
-            + "abcd\r\n"
-            + "--\(boundary)--\r\n"
-        ).utf8)
+        let lines: [String] = [
+            "--\(boundary)",
+            "Content-Disposition: form-data; name=\"title\"",
+            "",
+            "Hello",
+            "--\(boundary)",
+            "Content-Disposition: form-data; name=\"photo\"; filename=\"a.jpg\"",
+            "Content-Type: image/jpeg",
+            "",
+            "abcd",
+            "--\(boundary)--",
+            ""
+        ]
+        let body = Data(lines.joined(separator: "\r\n").utf8)
 
         let params = NetworkLogFormatter.multipartParams(from: body, contentType: "multipart/form-data; boundary=\(boundary)")
         XCTAssertEqual(params.count, 2)

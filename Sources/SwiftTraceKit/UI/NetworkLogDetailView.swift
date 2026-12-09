@@ -430,7 +430,7 @@ struct NetworkLogDetailView: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { toast = "\(label) copied" }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_300_000_000)
+            try? await Task.sleep(for: .seconds(1.3))
             withAnimation(.easeOut(duration: 0.25)) { toast = nil }
         }
     }
